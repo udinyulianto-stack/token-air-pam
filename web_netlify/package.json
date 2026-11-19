@@ -1,0 +1,9 @@
+{
+  "name": "token-air-pam",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web token air PAM (simulasi) + penerbit token otomatis",
+  "dependencies": {
+    "firebase-admin": "^12.0.0"
+  }
+}

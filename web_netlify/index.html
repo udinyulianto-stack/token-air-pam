@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Token Air PAM — Beli Token (Simulasi)</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, sans-serif; max-width: 440px; margin: 0 auto; padding: 20px 16px 60px; color: #1a1a1a; background: #fff; }
+  h1 { font-size: 1.3rem; margin: 6px 0 4px; }
+  .badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 0.75rem; padding: 3px 8px; border-radius: 6px; margin-bottom: 10px; }
+  .tab-bar { display: flex; gap: 8px; margin: 14px 0; border-bottom: 1px solid #ddd; }
+  .tab-btn { flex: 1; padding: 10px; border: none; background: none; cursor: pointer; border-bottom: 2px solid transparent; font-size: 0.95rem; }
+  .tab-btn.aktif { border-bottom-color: #2563eb; color: #2563eb; font-weight: 600; }
+  .langkah { display: flex; gap: 6px; margin: 4px 0 16px; font-size: 0.75rem; color: #888; }
+  .langkah span { flex: 1; text-align: center; padding: 6px 2px; border-radius: 6px; background: #f1f5f9; }
+  .langkah span.aktif { background: #dbeafe; color: #1d4ed8; font-weight: 600; }
+  .langkah span.selesai { background: #dcfce7; color: #166534; }
+  label { font-size: 0.9rem; }
+  input[type=text] { width: 100%; padding: 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #ccc; font-size: 1rem; }
+  .nominal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .nominal-btn { padding: 14px 4px; border: 2px solid #ddd; border-radius: 10px; background: #fff; font-size: 0.95rem; cursor: pointer; }
+  .nominal-btn small { display: block; color: #666; font-size: 0.7rem; }
+  .nominal-btn.dipilih { border-color: #2563eb; background: #eff6ff; }
+  button.utama { width: 100%; padding: 13px; margin-top: 14px; border-radius: 10px; border: none; background: #2563eb; color: #fff; font-size: 1rem; cursor: pointer; }
+  button.utama:disabled { background: #93c5fd; cursor: not-allowed; }
+  button.sekunder { padding: 9px 14px; border-radius: 8px; border: 1px solid #ccc; background: #f8fafc; cursor: pointer; font-size: 0.9rem; }
+  .pesan { margin-top: 10px; font-size: 0.88rem; color: #b91c1c; min-height: 1.2em; }
+  .catatan { font-size: 0.78rem; color: #666; margin-top: 8px; }
+  .kartu { border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; margin: 12px 0; background: #fafafa; }
+  .baris { display: flex; justify-content: space-between; gap: 8px; margin: 5px 0; font-size: 0.9rem; }
+  .baris.total { font-weight: 700; font-size: 1.05rem; border-top: 1px dashed #bbb; padding-top: 8px; margin-top: 8px; }
+  .metode { display: flex; align-items: center; gap: 10px; border: 2px solid #e5e7eb; border-radius: 10px; padding: 11px 12px; margin: 8px 0; cursor: pointer; background: #fff; }
+  .metode.dipilih { border-color: #2563eb; background: #eff6ff; }
+  .metode .ikon { width: 34px; height: 34px; border-radius: 8px; background: #e2e8f0; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.7rem; color: #334155; }
+  .instruksi { text-align: center; }
+  .va { font-family: monospace; font-size: 1.25rem; letter-spacing: 1px; font-weight: 700; margin: 6px 0; }
+  .hitung { font-size: 1.1rem; font-weight: 700; color: #b45309; }
+  #hasilToken { text-align: center; }
+  #hasilToken code { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.5px; word-break: break-all; display: block; margin: 8px 0; background: #f0fdf4; border: 1px solid #86efac; border-radius: 10px; padding: 14px; }
+  .struk { border: 1px dashed #999; border-radius: 8px; padding: 14px; margin-top: 14px; font-size: 0.85rem; background: #fafafa; text-align: left; }
+  .riwayat-item { border: 1px solid #eee; border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .riwayat-item .token { font-family: monospace; font-size: 0.9rem; word-break: break-all; color: #2563eb; }
+  .putar { display: inline-block; width: 34px; height: 34px; border: 4px solid #bfdbfe; border-top-color: #2563eb; border-radius: 50%; animation: p 0.9s linear infinite; }
+  @keyframes p { to { transform: rotate(360deg); } }
+  .tengah { text-align: center; padding: 30px 6px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<h1>Token Air PAM</h1>
+<span class="badge">Mode Simulasi — tidak ada uang yang diproses</span>
+
+<div class="tab-bar">
+  <button class="tab-btn aktif" id="tabBeli" onclick="pindahTab('beli')">Beli Token</button>
+  <button class="tab-btn" id="tabRiwayat" onclick="pindahTab('riwayat')">Riwayat</button>
+</div>
+
+<div id="panelBeli">
+  <div class="langkah" id="langkah"><span id="l1" class="aktif">1. Pilih</span><span id="l2">2. Bayar</span><span id="l3">3. Token</span></div>
+
+  <!-- LAYAR 1: PILIH -->
+  <section id="layarPilih">
+    <label for="meterId">Nomor Meteran</label>
+    <input type="text" id="meterId" inputmode="numeric" maxlength="4" placeholder="Contoh: 0001" />
+    <p style="margin:14px 0 0;">Pilih jumlah air (m³)</p>
+    <div class="nominal-grid" id="nominalGrid">
+      <button class="nominal-btn" data-liter="10">0,01 m³<small>10 L (uji)</small></button>
+      <button class="nominal-btn" data-liter="100">0,1 m³<small>100 L</small></button>
+      <button class="nominal-btn" data-liter="500">0,5 m³<small>500 L</small></button>
+      <button class="nominal-btn" data-liter="1000">1 m³<small>1.000 L</small></button>
+      <button class="nominal-btn" data-liter="5000">5 m³<small>5.000 L</small></button>
+      <button class="nominal-btn" data-liter="10000">10 m³<small>10.000 L</small></button>
+    </div>
+    <button class="utama" id="tombolLanjut" disabled>Pilih jumlah air dulu</button>
+    <div class="pesan" id="pesanPilih"></div>
+  </section>
+
+  <!-- LAYAR 2: BAYAR -->
+  <section id="layarBayar" hidden>
+    <div class="kartu">
+      <div class="baris"><span>Nomor meteran</span><b id="rMeter"></b></div>
+      <div class="baris"><span>Jumlah air</span><b id="rLiter"></b></div>
+      <div class="baris"><span>Biaya pemakaian</span><span id="rPakai"></span></div>
+      <div class="baris"><span id="rAbonemenLabel">Abonemen</span><span id="rAbonemen"></span></div>
+      <div class="baris total"><span>Total bayar</span><span id="rTotal"></span></div>
+    </div>
+    <p style="margin:14px 0 4px;font-weight:600;">Pilih metode pembayaran</p>
+    <div id="daftarMetode"></div>
+    <div class="kartu instruksi" id="kotakInstruksi" hidden></div>
+    <button class="utama" id="tombolBayar" disabled>Pilih metode dulu</button>
+    <button class="sekunder" style="width:100%;margin-top:8px;" onclick="kembaliPilih()">← Ubah pesanan</button>
+    <div class="pesan" id="pesanBayar"></div>
+    <div class="catatan">Ini simulasi untuk prototipe tugas akhir. Tombol bayar di atas hanya meniru pembayaran berhasil.</div>
+  </section>
+
+  <!-- LAYAR PROSES -->
+  <section id="layarProses" class="tengah" hidden>
+    <div class="putar" id="spinner"></div>
+    <p id="teksProses" style="margin-top:14px;">Memverifikasi pembayaran...</p>
+    <div class="catatan" id="infoPesanan"></div>
+    <button class="sekunder" id="btnKembali" hidden style="margin-top:14px;" onclick="pesanLagi()">Kembali</button>
+  </section>
+
+  <!-- LAYAR 3: TOKEN -->
+  <section id="hasilToken" hidden>
+    <p style="font-size:1.05rem;"><b>Pembayaran berhasil (simulasi)</b></p>
+    <p style="margin:4px 0;">Ketik 20 digit ini di keypad meteran lalu tekan <b>#</b>:</p>
+    <code id="tokenText"></code>
+    <button class="sekunder" onclick="salinToken()">Salin token</button>
+    <div class="catatan">Tanda hubung hanya untuk memudahkan membaca; ketik angkanya saja.</div>
+    <div class="struk" id="strukTransaksi"></div>
+    <button class="utama" onclick="pesanLagi()">Beli token lagi</button>
+  </section>
+</div>
+
+<div id="panelRiwayat" hidden>
+  <label for="meterIdRiwayat">Nomor meteran (boleh dikosongkan untuk melihat semua)</label>
+  <input type="text" id="meterIdRiwayat" inputmode="numeric" maxlength="4" placeholder="Contoh: 0001" />
+  <p class="catatan">Riwayat hanya menampilkan pesanan yang dibuat dari perangkat/browser ini, demi keamanan token.</p>
+  <button class="utama" onclick="muatRiwayat()" style="margin-top:8px;">Tampilkan Riwayat</button>
+  <div id="daftarRiwayat" style="margin-top:16px;"></div>
+</div>
+
+<script>
+  // Kunci API Firebase memang publik; keamanan data ada pada Firestore Rules.
+  const firebaseConfig = {
+    apiKey: "AIzaSyDmomzHZgtibVe0LRg8h_5wjN-kaRB_eWw",
+    authDomain: "smart-meter-26be4.firebaseapp.com",
+    projectId: "smart-meter-26be4",
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  // Alamat fungsi penerbit otomatis (Netlify). Jika tidak ada/gagal, pesanan menunggu penerbit di halaman admin (mode Otomatis).
+  const FUNGSI_URL = "/.netlify/functions/issue-token";
+  const TARIF_BAWAAN = { tarif_per_m3: 1500, abonemen_persen: 10 };
+  const BATAS_BAYAR_DETIK = 15 * 60;
+
+  const METODE = [
+    { id: "QRIS", nama: "QRIS", ikon: "QR", jenis: "qris" },
+    { id: "VA_BCA", nama: "Virtual Account BCA", ikon: "BCA", jenis: "va", kode: "70012" },
+    { id: "VA_BRI", nama: "Virtual Account BRI", ikon: "BRI", jenis: "va", kode: "88810" },
+    { id: "VA_MANDIRI", nama: "Virtual Account Mandiri", ikon: "MDR", jenis: "va", kode: "89508" },
+    { id: "EWALLET", nama: "E-Wallet (GoPay / OVO / DANA)", ikon: "EW", jenis: "ewallet" },
+  ];
+
+  let literDipilih = null, tarifAktif = null, ringkasan = null, metodeDipilih = null, timerHitung = null, unsubPesanan = null;
+
+  auth.signInAnonymously().catch((err) => console.error("Gagal login anonim:", err));
+
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rp = (n) => "Rp" + Number(n || 0).toLocaleString("id-ID");
+  const formatToken = (t) => (t ? `${t.slice(0, 4)}-${t.slice(4, 9)}-${t.slice(9)}` : "");
+  const m3 = (liter) => (liter / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " m³ (" + Number(liter).toLocaleString("id-ID") + " L)";
+  const bulanSekarang = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const normalisasiMeter = (v) => { const s = String(v).trim(); return /^[0-9]{1,4}$/.test(s) ? s.padStart(4, "0") : null; };
+  const $ = (id) => document.getElementById(id);
+
+  function tampilLayar(nama) {
+    ["layarPilih", "layarBayar", "layarProses", "hasilToken"].forEach((id) => { $(id).hidden = id !== nama; });
+    const idx = { layarPilih: 1, layarBayar: 2, layarProses: 2, hasilToken: 3 }[nama];
+    [1, 2, 3].forEach((i) => { const el = $("l" + i); el.className = i < idx ? "selesai" : i === idx ? "aktif" : ""; });
+  }
+  function pindahTab(nama) {
+    $("panelBeli").hidden = nama !== "beli"; $("panelRiwayat").hidden = nama !== "riwayat";
+    $("tabBeli").classList.toggle("aktif", nama === "beli"); $("tabRiwayat").classList.toggle("aktif", nama === "riwayat");
+  }
+
+  // ---------- Layar 1 ----------
+  document.querySelectorAll(".nominal-btn").forEach((btn) => btn.addEventListener("click", () => {
+    document.querySelectorAll(".nominal-btn").forEach((b) => b.classList.remove("dipilih"));
+    btn.classList.add("dipilih");
+    literDipilih = parseInt(btn.dataset.liter, 10);
+    $("tombolLanjut").disabled = false; $("tombolLanjut").textContent = "Lanjut ke Pembayaran";
+  }));
+
+  $("tombolLanjut").addEventListener("click", async () => {
+    const meterId = normalisasiMeter($("meterId").value);
+    const pesan = $("pesanPilih");
+    if (!meterId) { pesan.textContent = "Nomor meteran harus 1–4 digit angka."; return; }
+    pesan.textContent = "Memeriksa nomor meteran...";
+    try {
+      if (!auth.currentUser) await auth.signInAnonymously();
+      const doc = await db.collection("tarif").doc(meterId).get();
+      if (!doc.exists) { pesan.textContent = `Nomor meteran ${meterId} belum terdaftar. Hubungi admin.`; return; }
+      tarifAktif = { ...TARIF_BAWAAN, ...doc.data() };
+    } catch (err) {
+      // Jika data tarif tidak bisa dibaca, tetap lanjut dengan tarif bawaan (harga akhir tetap dihitung penerbit).
+      console.warn(err); tarifAktif = { ...TARIF_BAWAAN };
+    }
+    const pakai = Math.round((literDipilih / 1000) * Number(tarifAktif.tarif_per_m3));
+    const persen = Number(tarifAktif.abonemen_persen);
+    const abonemen = Math.round((pakai * persen) / 100);
+    ringkasan = { meterId, liter: literDipilih, pakai, persen, abonemen, total: pakai + abonemen };
+    pesan.textContent = "";
+    bukaBayar();
+  });
+
+  // ---------- Layar 2 ----------
+  function bukaBayar() {
+    $("rMeter").textContent = ringkasan.meterId; $("rLiter").textContent = m3(ringkasan.liter);
+    $("rPakai").textContent = rp(ringkasan.pakai); $("rAbonemenLabel").textContent = `Abonemen (${ringkasan.persen}%)`; $("rAbonemen").textContent = rp(ringkasan.abonemen);
+    $("rTotal").textContent = rp(ringkasan.total);
+    metodeDipilih = null; $("kotakInstruksi").hidden = true; $("pesanBayar").textContent = "";
+    $("tombolBayar").disabled = true; $("tombolBayar").textContent = "Pilih metode dulu";
+    $("daftarMetode").innerHTML = METODE.map((m) => `<div class="metode" data-id="${m.id}"><div class="ikon">${m.ikon}</div><div>${m.nama}</div></div>`).join("");
+    document.querySelectorAll(".metode").forEach((el) => el.addEventListener("click", () => pilihMetode(el.dataset.id)));
+    tampilLayar("layarBayar");
+  }
+  function kembaliPilih() { hentikanHitung(); tampilLayar("layarPilih"); }
+
+  function acak(n) { let s = ""; for (let i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s; }
+  function qrPalsu() {
+    const N = 25, k = 8; let svg = `<svg viewBox="0 0 ${N * k} ${N * k}" width="170" height="170" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="#fff"/>`;
+    const sudut = (x, y) => `<rect x="${x * k}" y="${y * k}" width="${7 * k}" height="${7 * k}" fill="#000"/><rect x="${(x + 1) * k}" y="${(y + 1) * k}" width="${5 * k}" height="${5 * k}" fill="#fff"/><rect x="${(x + 2) * k}" y="${(y + 2) * k}" width="${3 * k}" height="${3 * k}" fill="#000"/>`;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const dalamSudut = (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+      if (!dalamSudut && Math.random() < 0.5) svg += `<rect x="${x * k}" y="${y * k}" width="${k}" height="${k}" fill="#000"/>`;
+    }
+    return svg + sudut(0, 0) + sudut(N - 7, 0) + sudut(0, N - 7) + "</svg>";
+  }
+
+  function pilihMetode(id) {
+    metodeDipilih = METODE.find((m) => m.id === id);
+    document.querySelectorAll(".metode").forEach((el) => el.classList.toggle("dipilih", el.dataset.id === id));
+    const box = $("kotakInstruksi"); box.hidden = false;
+    let isi = "";
+    if (metodeDipilih.jenis === "qris") isi = `<b>Scan QR dengan aplikasi pembayaran</b><div style="margin:10px 0;">${qrPalsu()}</div><div class="catatan">QR SIMULASI — bukan QR sungguhan</div>`;
+    else if (metodeDipilih.jenis === "va") {
+      const va = metodeDipilih.kode + ringkasan.meterId + acak(6);
+      isi = `<b>Nomor Virtual Account ${esc(metodeDipilih.nama.replace("Virtual Account ", ""))}</b><div class="va" id="nomorVa">${va}</div><button class="sekunder" onclick="navigator.clipboard && navigator.clipboard.writeText('${va}')">Salin nomor</button><div class="catatan">Nomor contoh untuk simulasi.</div>`;
+    } else isi = `<b>Buka aplikasi e-wallet Anda</b><p class="catatan">Pilih Bayar, lalu masukkan kode pesanan simulasi:</p><div class="va">PAM-${ringkasan.meterId}-${acak(4)}</div>`;
+    isi += `<div style="margin-top:10px;">Selesaikan dalam <span class="hitung" id="hitung">15:00</span></div>`;
+    box.innerHTML = isi;
+    $("tombolBayar").disabled = false; $("tombolBayar").textContent = "Simulasi: Saya Sudah Bayar";
+    mulaiHitung();
+  }
+
+  function hentikanHitung() { if (timerHitung) { clearInterval(timerHitung); timerHitung = null; } }
+  function mulaiHitung() {
+    hentikanHitung(); let sisa = BATAS_BAYAR_DETIK;
+    const tampil = () => { const el = $("hitung"); if (el) el.textContent = `${String(Math.floor(sisa / 60)).padStart(2, "0")}:${String(sisa % 60).padStart(2, "0")}`; };
+    tampil();
+    timerHitung = setInterval(() => {
+      sisa--; tampil();
+      if (sisa <= 0) { hentikanHitung(); $("pesanBayar").textContent = "Waktu pembayaran habis. Silakan ulangi pesanan."; $("tombolBayar").disabled = true; }
+    }, 1000);
+  }
+
+  $("tombolBayar").addEventListener("click", async () => {
+    if (!metodeDipilih || !ringkasan) return;
+    hentikanHitung();
+    tampilLayar("layarProses"); $("spinner").hidden = false; $("btnKembali").hidden = true; $("teksProses").textContent = "Memverifikasi pembayaran..."; $("infoPesanan").textContent = "";
+    await new Promise((r) => setTimeout(r, 1800));            // jeda agar terasa seperti verifikasi sungguhan
+    try {
+      if (!auth.currentUser) await auth.signInAnonymously();
+      const ref = await db.collection("purchases").add({
+        uid: auth.currentUser.uid, meter_id: ringkasan.meterId, jumlah_liter: ringkasan.liter,
+        metode_bayar: metodeDipilih.id, status_bayar: "menunggu", dibuat_pada: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      $("teksProses").textContent = "Pembayaran diterima. Menyiapkan token...";
+      $("infoPesanan").textContent = "No. pesanan: " + ref.id;
+      ikutiPesanan(ref.id);
+      mintaToken(ref.id);
+    } catch (err) {
+      tampilLayar("layarBayar"); $("pesanBayar").textContent = "Gagal membuat pesanan: " + err.message;
+    }
+  });
+
+  // Meminta penerbit otomatis (Netlify). Bila tidak tersedia, pesanan menunggu penerbit di halaman admin.
+  async function mintaToken(orderId) {
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      const res = await fetch(FUNGSI_URL, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken }, body: JSON.stringify({ orderId }) });
+      if (res.ok) return;                                       // token akan muncul lewat pantauan Firestore
+      let d = null; try { d = await res.json(); } catch (e) {}
+      if (!d || !d.error) return;                               // fungsi tidak ada (halaman 404 biasa) -> tunggu penerbit admin
+      if (/belum diisi|Token login/.test(d.error)) return;      // konfigurasi server belum lengkap -> tunggu penerbit admin
+      gagalProses(d.error);
+    } catch (e) { /* tidak ada fungsi/jaringan: pesanan menunggu penerbit admin */ }
+  }
+  function gagalProses(pesan) {
+    if (unsubPesanan) { unsubPesanan(); unsubPesanan = null; }
+    $("teksProses").textContent = pesan; $("spinner").hidden = true; $("btnKembali").hidden = false;
+  }
+
+  function ikutiPesanan(id) {
+    if (unsubPesanan) unsubPesanan();
+    unsubPesanan = db.collection("purchases").doc(id).onSnapshot((doc) => {
+      const d = doc.data(); if (!d) return;
+      if (d.status_bayar === "sukses" && d.token) { tampilkanToken(id, d); if (unsubPesanan) { unsubPesanan(); unsubPesanan = null; } }
+      else if (d.status_bayar === "ditolak") gagalProses("Pesanan ditolak admin" + (d.alasan ? ": " + d.alasan : "") + ".");
+    }, (err) => { $("teksProses").textContent = "Gagal memantau pesanan: " + err.message; });
+  }
+
+  // ---------- Layar 3 ----------
+  function tampilkanToken(id, d) {
+    $("tokenText").textContent = formatToken(d.token);
+    $("strukTransaksi").innerHTML = `
+      <div class="baris"><span>No. Pesanan</span><span>${esc(id)}</span></div>
+      <div class="baris"><span>Nomor meteran</span><span>${esc(d.meter_id)}</span></div>
+      <div class="baris"><span>Jumlah air</span><span>${m3(d.jumlah_liter)}</span></div>
+      <div class="baris"><span>Biaya pemakaian</span><span>${rp(d.harga_pemakaian)}</span></div>
+      <div class="baris"><span>Abonemen (${esc(d.abonemen_persen ?? "")}%)</span><span>${rp(d.biaya_abonemen)}</span></div>
+      <div class="baris total"><span>Total (simulasi)</span><span>${rp(d.total_harga)}</span></div>
+      <div class="baris"><span>Metode</span><span>${esc(d.metode_bayar || "-")}</span></div>
+      <div class="baris"><span>Nomor urut token</span><span>${esc(d.serial)}</span></div>`;
+    tampilLayar("hasilToken");
+    window.__tokenPolos = d.token;
+  }
+  function salinToken() { if (window.__tokenPolos && navigator.clipboard) navigator.clipboard.writeText(window.__tokenPolos); }
+  function pesanLagi() {
+    literDipilih = null; ringkasan = null; metodeDipilih = null;
+    document.querySelectorAll(".nominal-btn").forEach((b) => b.classList.remove("dipilih"));
+    $("tombolLanjut").disabled = true; $("tombolLanjut").textContent = "Pilih jumlah air dulu";
+    tampilLayar("layarPilih");
+  }
+
+  // ---------- Riwayat ----------
+  async function muatRiwayat() {
+    const container = $("daftarRiwayat"); container.innerHTML = "<p>Memuat...</p>";
+    try {
+      if (!auth.currentUser) await auth.signInAnonymously();
+      const snap = await db.collection("purchases").where("uid", "==", auth.currentUser.uid).get();
+      if (snap.empty) { container.innerHTML = "<p>Belum ada pesanan dari perangkat ini.</p>"; return; }
+      const filter = $("meterIdRiwayat").value.trim();
+      const idFilter = filter ? normalisasiMeter(filter) : null;
+      if (filter && !idFilter) { container.innerHTML = "<p>Nomor meteran harus 1–4 digit angka.</p>"; return; }
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((it) => !idFilter || it.meter_id === idFilter)
+        .sort((a, b) => (b.dibuat_pada?.seconds || 0) - (a.dibuat_pada?.seconds || 0)).slice(0, 30);
+      if (items.length === 0) { container.innerHTML = "<p>Tidak ada pesanan untuk meteran itu di perangkat ini.</p>"; return; }
+      container.innerHTML = items.map((it) => {
+        const waktu = it.dibuat_pada ? it.dibuat_pada.toDate().toLocaleString("id-ID") : "";
+        const isi = it.token ? `<div class="token">${esc(formatToken(it.token))}</div>` : `<div class="catatan">Status: ${esc(it.status_bayar)}</div>`;
+        return `<div class="riwayat-item"><div>Meteran ${esc(it.meter_id)} — ${m3(it.jumlah_liter)}${it.total_harga ? " — " + rp(it.total_harga) : ""}</div>${isi}<small>${esc(waktu)}</small></div>`;
+      }).join("");
+    } catch (err) { container.innerHTML = "<p>Gagal memuat riwayat: " + esc(err.message) + "</p>"; }
+  }
+</script>
+</body>
+</html>
